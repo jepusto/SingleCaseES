@@ -114,3 +114,129 @@ test_that("trunc_const() works for batched datasets.", {
   )
 
 })
+
+test_that("trunc_constant() handles NULL, scalar, vector, and NA scale values.", {
+  
+  tc <- SingleCaseES:::trunc_constant
+  
+  null_or_na_scales <- list(
+    NULL,
+    NA,
+    NA_character_,
+    c(NA, NA),
+    c(NA_character_, NA_character_),
+    character(0)
+  )
+  
+  numeric_inputs <- list(
+    NULL,
+    NA,
+    NA_real_,
+    numeric(0),
+    15,
+    c(10, 20),
+    c(10, NA, 20),
+    c(NA, NA)
+  )
+  
+  expect_identical(tc(), Inf)
+  
+  for (sc in null_or_na_scales) {
+    for (obs in numeric_inputs) {
+      expect_identical(tc(scale = sc, observation_length = obs), Inf)
+      expect_identical(tc(scale = sc, intervals = obs), Inf)
+    }
+    expect_identical(tc(scale = sc, observation_length = 10, intervals = 20), Inf)
+  }
+  
+  count_scales <- list("count", "COUNT", "co", c("count", "count", "rate"), c("Count", "count", "rate"), c("count", NA))
+  for (sc in count_scales) {
+    for (obs in numeric_inputs) {
+      expect_identical(tc(scale = sc, observation_length = obs), 1L)
+      expect_identical(tc(scale = sc, intervals = obs), 1L)
+    }
+    expect_identical(tc(scale = sc, observation_length = 10, intervals = 20), 1L)
+  }
+  
+  other_scales <- list("other", "OTHER", c("other", "other", "count"), c("other", NA))
+  for (sc in other_scales) {
+    for (obs in numeric_inputs) {
+      expect_identical(tc(scale = sc, observation_length = obs), Inf)
+      expect_identical(tc(scale = sc, intervals = obs), Inf)
+    }
+    expect_identical(tc(scale = sc, observation_length = 10, intervals = 20), Inf)
+  }
+  
+  expect_error(tc(scale = "invalid"))
+  expect_error(tc(scale = c("invalid", "unknown")))
+  
+})
+
+test_that("trunc_constant() handles NULL, scalar, vector, and NA observation_length and intervals.", {
+  
+  tc <- SingleCaseES:::trunc_constant
+  
+  rate_scales <- list("rate", "RATE", c("rate", "rate", "count"), c("rate", NA))
+  prop_scales <- list("proportion", "PROPORTION", "prop", c("proportion", "proportion", "count"), c("proportion", NA))
+  pct_scales <- list("percentage", "PERCENTAGE", "perc", c("percentage", "percentage", "count"), c("percentage", NA))
+  
+  missing_vals <- list(NULL, NA, NA_real_, c(NA, NA), c(NA_real_, NA_real_), numeric(0))
+  other_vals <- list(NULL, NA, 99, c(10, 30), c(10, NA, 30), c(NA, NA))
+  
+  for (sc in rate_scales) {
+    for (mv in missing_vals) {
+      expect_identical(tc(scale = sc, observation_length = mv), Inf)
+      expect_identical(tc(scale = sc, observation_length = mv, intervals = 20), Inf)
+    }
+    for (iv in other_vals) {
+      expect_equal(tc(scale = sc, observation_length = 15, intervals = iv), 15)
+      expect_equal(tc(scale = sc, observation_length = c(10, 20, 30), intervals = iv), 20)
+      expect_equal(tc(scale = sc, observation_length = c(10, NA, 30), intervals = iv), 20)
+    }
+  }
+  
+  for (sc in prop_scales) {
+    for (mv in missing_vals) {
+      expect_identical(tc(scale = sc, intervals = mv), Inf)
+      expect_identical(tc(scale = sc, observation_length = 15, intervals = mv), Inf)
+    }
+    for (obs in other_vals) {
+      expect_equal(tc(scale = sc, observation_length = obs, intervals = 20), 20)
+      expect_equal(tc(scale = sc, observation_length = obs, intervals = c(10, 20, 30)), 20)
+      expect_equal(tc(scale = sc, observation_length = obs, intervals = c(10, NA, 30)), 20)
+    }
+  }
+  
+  for (sc in pct_scales) {
+    for (mv in missing_vals) {
+      expect_identical(tc(scale = sc, intervals = mv), Inf)
+      expect_identical(tc(scale = sc, observation_length = 15, intervals = mv), Inf)
+    }
+    for (obs in other_vals) {
+      expect_equal(tc(scale = sc, observation_length = obs, intervals = 20), 0.2)
+      expect_equal(tc(scale = sc, observation_length = obs, intervals = c(10, 20, 30)), 0.2)
+      expect_equal(tc(scale = sc, observation_length = obs, intervals = c(10, NA, 30)), 0.2)
+    }
+  }
+  
+})
+
+test_that("LOR, LRRd, and LRRi handle NULL and all-NA scale vectors consistently with NA.", {
+  
+  A <- c(1, 2, 3)
+  B <- c(4, 5, 6)
+  
+  expect_warning(res_lor_na <- LOR(A, B, scale = NA))
+  expect_warning(res_lor_null <- LOR(A, B, scale = NULL))
+  expect_warning(res_lor_nas <- LOR(A, B, scale = c(NA, NA)))
+  expect_equal(res_lor_null, res_lor_na)
+  expect_equal(res_lor_nas, res_lor_na)
+  
+  for (imp in c("decrease", "increase")) {
+    expect_equal(LRRd(A, B, improvement = imp, scale = NULL), LRRd(A, B, improvement = imp, scale = NA))
+    expect_equal(LRRd(A, B, improvement = imp, scale = c(NA, NA)), LRRd(A, B, improvement = imp, scale = NA))
+    expect_equal(LRRi(A, B, improvement = imp, scale = NULL), LRRi(A, B, improvement = imp, scale = NA))
+    expect_equal(LRRi(A, B, improvement = imp, scale = c(NA, NA)), LRRi(A, B, improvement = imp, scale = NA))
+  }
+  
+})

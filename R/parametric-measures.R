@@ -17,46 +17,41 @@ summary_stats <- function(A_data, B_data, warn = TRUE) {
 
 
 match_scale <- function(scale) {
+  if (is.null(scale) || length(scale) == 0L || all(is.na(scale))) return(NA_character_)
+  
+  scale <- tolower(scale)
   if (length(scale) > 1L) scale <- names(sort(table(scale), decreasing = TRUE)[1])
   
-  
-  if (!is.null(scale) && !is.na(scale)) {
-    
-    scale <- tolower(scale)
-    
-    scale <- tryCatch(
-      match.arg(scale, c("count","rate","percentage","proportion","other")),
-      error = function(e) stop("`scale` argument must be one of 'count', 'rate', 'percentage', 'proportion', or 'other'.")
-    )
-  }
+  scale <- tryCatch(
+    match.arg(scale, c("count","rate","percentage","proportion","other")),
+    error = function(e) stop("`scale` argument must be one of 'count', 'rate', 'percentage', 'proportion', or 'other'.")
+  )
   
   return(scale)
-  
+}
+
+normalize_trunc_param <- function(x) {
+  if (is.null(x) || length(x) == 0L || all(is.na(x))) {
+    return(NA_real_)
+  }
+  if (length(x) > 1L) {
+    return(mean(x, na.rm = TRUE))
+  }
+  x
 }
 
 trunc_constant <- function(scale = NULL, observation_length = NULL, intervals = NULL) {
   
-  #Allow for a vector of NAs from batch calculator
-  if (all(is.na(observation_length))) observation_length <- NA
-  if (all(is.na(intervals))) intervals <- NA
-  
   scale <- match_scale(scale)
+  if (is.na(scale)) return(Inf)
   
-  if (length(observation_length) > 1L) observation_length <- mean(observation_length, na.rm = TRUE)
-  if (length(intervals) > 1L) intervals <- mean(intervals, na.rm = TRUE)
+  observation_length <- normalize_trunc_param(observation_length)
+  intervals <- normalize_trunc_param(intervals)
   
-  A <- is.null(scale) 
-  B <- (scale == "rate" & is.null(observation_length))
-  C <- (scale %in% c("percentage","proportion") & is.null(intervals))
-  if (A | B | C) return(Inf)
-
-  if (is.null(observation_length)) observation_length <- NA
-  if (is.null(intervals)) intervals <- NA
-
-  D <- is.na(scale)
-  E <- (scale == "rate" & is.na(observation_length))
-  G <- (scale %in% c("percentage","proportion") & is.na(intervals))
-  if (D | E | G) return(Inf)
+  if ((scale == "rate" && is.na(observation_length)) ||
+      (scale %in% c("percentage","proportion") && is.na(intervals))) {
+    return(Inf)
+  }
   
   switch(scale,
          count = 1L,
@@ -155,8 +150,6 @@ LOR <- function(A_data, B_data, condition, outcome,
 calc_LOR <- function(A_data, B_data, improvement = "increase", 
                       scale = "percentage", intervals = NULL, D_const = NULL,
                       bias_correct = TRUE, confidence = .95, ..., warn = TRUE) {
-  
-  if (length(scale) > 1L) scale <- names(sort(table(scale), decreasing = TRUE)[1])
   
   scale <- match_scale(scale)
   
@@ -372,16 +365,14 @@ calc_LRRd <- function(A_data, B_data, improvement = "decrease",
                       confidence = .95, warn = TRUE, ...) {
   
   scale <- match_scale(scale)
-
-  if (length(scale) > 1L) scale <- names(sort(table(scale), decreasing = TRUE)[1])
   
   dat <- summary_stats(A_data, B_data, warn = warn)
   
   if (improvement == "increase") { 
-    if (scale == "percentage") {
+    if (identical(scale, "percentage")) {
       dat$M <- 100 - dat$M
     } 
-    if (scale == "proportion") {
+    if (identical(scale, "proportion")) {
       dat$M <- 1 - dat$M
     }
   }
@@ -441,16 +432,14 @@ calc_LRRi <- function(A_data, B_data, improvement = "increase",
                       confidence = .95, warn = TRUE, ...) {
   
   scale <- match_scale(scale)
-
-  if (length(scale) > 1L) scale <- names(sort(table(scale), decreasing = TRUE)[1])
   
   dat <- summary_stats(A_data, B_data, warn = warn)
   
   if (improvement == "decrease") { 
-    if (scale == "percentage") {
+    if (identical(scale, "percentage")) {
       dat$M <- 100 - dat$M
     } 
-    if (scale == "proportion") {
+    if (identical(scale, "proportion")) {
       dat$M <- 1 - dat$M
     }
   }
